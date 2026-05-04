@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EFL Classroom Decision Simulation v2.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @keyframes pulse-red { 0%, 100% { background-color: #fff; } 50% { background-color: #fee2e2; } }
+        .emergency { animation: pulse-red 0.5s infinite; border: 4px solid #ef4444 !important; }
+        .btn-panic { animation: bounce 0.3s infinite; border-color: #ef4444 !important; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+        .hidden { display: none; }
+        #climate-bar { transition: width 0.5s ease, background-color 0.5s ease; }
+        .chaos-blur { filter: contrast(1.1) brightness(0.9); transition: all 0.5s; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white font-sans min-h-screen flex items-center justify-center overflow-hidden">
+
+    <!-- AUDIO ELEMENTS -->
+    <audio id="audio-hum" loop src="https://www.soundjay.com/misc/sounds/ambience-classroom-1.mp3"></audio>
+    <audio id="audio-tick" loop src="https://www.soundjay.com/clock/sounds/clock-ticking-2.mp3"></audio>
+
+    <div id="game-container" class="max-w-2xl w-full mx-4 bg-white text-slate-800 rounded-3xl shadow-2xl overflow-hidden min-h-[600px] flex flex-col relative">
+        
+        <!-- TOP PANEL: CLIMATE & TIMER -->
+        <div id="top-panel" class="hidden px-6 py-4 bg-slate-50 border-b flex justify-between items-center">
+            <div class="w-1/3">
+                <div class="text-[10px] uppercase font-bold text-slate-400 mb-1">Classroom Climate</div>
+                <div class="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
+                    <div id="climate-bar" class="h-full bg-green-500" style="width: 70%"></div>
+                </div>
+            </div>
+            <div id="timer-display" class="text-2xl font-mono font-black text-slate-400">
+                00:<span id="timer-sec">40</span>
+            </div>
+        </div>
+
+        <!-- 1. BRIEFING SCREEN -->
+        <div id="screen-briefing" class="p-10 flex flex-col h-full grow">
+            <div class="mb-auto">
+                <div class="flex items-center gap-2 mb-4">
+                    <span id="sc-tag" class="px-3 py-1 bg-blue-100 text-blue-600 rounded-full text-xs font-bold uppercase tracking-wider">Scenario 1</span>
+                    <span id="sc-level" class="text-xs text-slate-400 font-medium">Secondary School</span>
+                </div>
+                <h1 id="brief-title" class="text-3xl font-black text-slate-900 leading-tight mb-6">Low Participation Issue</h1>
+                <p id="brief-text" class="text-xl leading-relaxed text-slate-600 italic border-l-4 border-blue-500 pl-6 bg-blue-50 py-4 rounded-r-xl">
+                    "Students are remaining silent during a pair-work speaking activity. There is a general lack of motivation in the room."
+                </p>
+            </div>
+            <button onclick="startSimulation()" class="mt-10 bg-blue-600 hover:bg-blue-700 text-white text-xl font-bold py-5 rounded-2xl transition-all shadow-lg shadow-blue-200 flex justify-center items-center group">
+                Start Simulation <i class="fas fa-play ml-3 group-hover:scale-110 transition-transform"></i>
+            </button>
+        </div>
+
+        <!-- 2. SIMULATION SCREEN -->
+        <div id="screen-simulation" class="hidden p-8 flex flex-col h-full grow">
+            <div id="sim-main-area" class="grow flex flex-col justify-center p-6 rounded-2xl border-2 border-dashed border-slate-200 transition-all">
+                <h3 class="text-center text-slate-400 uppercase tracking-widest text-xs font-bold mb-8">CRITICAL DECISION MOMENT</h3>
+                <div id="options-container" class="space-y-4">
+                    <!-- Buttons generated via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. FEEDBACK SCREEN -->
+        <div id="screen-feedback" class="hidden p-10 flex flex-col h-full grow bg-white">
+            <div class="mb-auto">
+                <div id="feedback-badge" class="mb-4 inline-block px-4 py-1 rounded-full text-xs font-black uppercase tracking-tighter"></div>
+                <p id="feedback-text" class="text-2xl font-bold text-slate-800 mb-6 leading-tight"></p>
+                <div class="p-6 bg-slate-50 rounded-2xl border border-slate-100">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">Pedagogical Foundation</h4>
+                    <p id="theory-text" class="text-slate-600 text-sm leading-relaxed"></p>
+                </div>
+            </div>
+            <button onclick="showNextStep()" class="mt-8 bg-slate-900 text-white py-4 rounded-xl font-bold hover:bg-black transition-colors">Continue to Next Stage</button>
+        </div>
+
+        <!-- 4. NEXT SCENARIO / END SCREEN -->
+        <div id="screen-next" class="hidden p-10 flex flex-col h-full grow items-center justify-center text-center">
+            <div class="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-3xl mb-6">
+                <i class="fas fa-check-double"></i>
+            </div>
+            <h2 class="text-3xl font-black text-slate-800 mb-2">Great Job!</h2>
+            <p class="text-slate-500 mb-10">You've successfully maintained the classroom climate. Ready for a new challenge?</p>
+            <div class="flex flex-col w-full gap-4">
+                <button onclick="initGame()" class="bg-blue-600 text-white py-5 rounded-2xl font-bold text-xl shadow-xl shadow-blue-100">Next Scenario</button>
+                <button onclick="location.reload()" class="text-slate-400 font-bold hover:text-slate-600">End Session</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const scenarios = [
+            {
+                title: "Low Participation Issue",
+                level: "Secondary School",
+                situation: "Students are remaining silent during a pair-work speaking activity. It is unclear if the task is too difficult or if motivation is low.[cite: 1]",
+                options: [
+                    { text: "Cancel the activity and return to the textbook.", correct: false, impact: -15, feedback: "Avoidance behavior is a pedagogical risk; it teaches students that silence is rewarded.[cite: 1]", theory: "Ellis (2003) - Task design failure cannot be solved by avoidance.[cite: 1]" },
+                    { text: "Restructure the task with a 2-minute clear goal.", correct: true, impact: 10, feedback: "Excellent! Time pressure and task clarity lower the 'Affective Filter'.[cite: 1]", theory: "Krashen (1982) - Anxiety reduction and structured input.[cite: 1]" },
+                    { text: "Tell the students that participation will be graded.", correct: false, impact: -5, feedback: "Extrinsic pressure increases anxiety and hinders spontaneous production.[cite: 1]", theory: "Dörnyei (2001) - Motivational Strategies in the Language Classroom.[cite: 2]" }
+                ]
+            }
+        ];
+
+        let currentIdx = 0;
+        let climate = 70;
+        let timer;
+        let timeLeft = 40;
+        const hum = document.getElementById('audio-hum');
+        const tick = document.getElementById('audio-tick');
+
+        function showScreen(id) {
+            document.querySelectorAll('#game-container > div:not(#top-panel)').forEach(d => d.classList.add('hidden'));
+            document.getElementById('screen-' + id).classList.remove('hidden');
+            if(id === 'simulation' || id === 'briefing') document.getElementById('top-panel').classList.remove('hidden');
+        }
+
+        function initGame() {
+            const sc = scenarios[currentIdx % scenarios.length];
+            document.getElementById('sc-tag').innerText = `Scenario ${currentIdx + 1}`;
+            document.getElementById('sc-level').innerText = sc.level;
+            document.getElementById('brief-title').innerText = sc.title;
+            document.getElementById('brief-text').innerText = `"${sc.situation}"`;
+            showScreen('briefing');
+        }
+
+        function startSimulation() {
+            timeLeft = 40;
+            hum.volume = 0.1;
+            hum.play().catch(e => {});
+            tick.play().catch(e => {});
+            
+            updateTimerDisplay();
+            renderOptions();
+            showScreen('simulation');
+            
+            timer = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                
+                if (timeLeft <= 15) {
+                    document.getElementById('sim-main-area').classList.add('emergency');
+                    document.body.classList.add('chaos-blur');
+                    hum.volume = 0.5;
+                    tick.playbackRate = 1.5;
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    handleChoice({correct: false, impact: -20, feedback: "Indecision creates a vacuum in classroom management!", theory: "Kounin (1970) - Withitness and momentum.[cite: 1]"});
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            document.getElementById('timer-sec').innerText = timeLeft < 10 ? '0' + timeLeft : timeLeft;
+        }
+
+        function renderOptions() {
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            scenarios[currentIdx % scenarios.length].options.forEach(opt => {
+                const b = document.createElement('button');
+                b.className = "opt-btn w-full p-5 border-2 border-slate-100 rounded-2xl text-left hover:border-blue-500 hover:bg-blue-50 transition-all font-bold text-slate-700 leading-tight bg-white";
+                b.innerText = opt.text;
+                b.onclick = () => handleChoice(opt);
+                container.appendChild(b);
+            });
+        }
+
+        function handleChoice(opt) {
+            clearInterval(timer);
+            hum.pause();
+            tick.pause();
+            tick.playbackRate = 1.0;
+            document.getElementById('sim-main-area').classList.remove('emergency');
+            document.body.classList.remove('chaos-blur');
+
+            climate = Math.max(0, Math.min(100, climate + opt.impact));
+            updateClimateUI();
+
+            const badge = document.getElementById('feedback-badge');
+            badge.innerText = opt.correct ? "Pedagogically Sound" : "Pedagogical Risk";
+            badge.className = opt.correct ? "mb-4 inline-block px-4 py-1 rounded-full text-xs font-black uppercase tracking-tighter bg-green-100 text-green-600" : "mb-4 inline-block px-4 py-1 rounded-full text-xs font-black uppercase tracking-tighter bg-red-100 text-red-600";
+            
+            document.getElementById('feedback-text').innerText = opt.feedback;
+            document.getElementById('theory-text').innerText = opt.theory;
+            showScreen('feedback');
+        }
+
+        function updateClimateUI() {
+            const bar = document.getElementById('climate-bar');
+            bar.style.width = climate + '%';
+            if(climate < 40) bar.className = "h-full bg-red-500";
+            else if(climate < 70) bar.className = "h-full bg-amber-500";
+            else bar.className = "h-full bg-green-500";
+        }
+
+        function showNextStep() {
+            currentIdx++;
+            showScreen('next');
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
